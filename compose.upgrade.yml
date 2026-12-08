@@ -1,0 +1,5 @@
+services:
+  app:
+    user: "10002:10002"
+    environment:
+      LAB_RELEASE: upgrade

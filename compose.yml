@@ -1,0 +1,48 @@
+services:
+  app:
+    build: service
+    user: "10001:10001"
+    environment:
+      ASPNETCORE_HTTP_PORTS: "8080"
+      LAB_RELEASE: baseline
+      LAB_FAKE_SECRET: demo-secret-keep-out-of-bundle-4d8d
+    ports:
+      - "127.0.0.1:${LAB_PORT:-18054}:8080"
+    volumes:
+      - jobs:/data
+    depends_on:
+      volume-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "dotnet", "DeploymentLab.dll", "--healthcheck"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  volume-init:
+    image: mcr.microsoft.com/dotnet/aspnet:10.0
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        if [ ! -d /data/jobs ]; then
+          mkdir -m 0700 /data/jobs
+          chown 10001:10001 /data/jobs
+        fi
+    volumes:
+      - jobs:/data
+  repair:
+    image: mcr.microsoft.com/dotnet/aspnet:10.0
+    profiles: [maintenance]
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        test -d /data/jobs
+        test ! -L /data/jobs
+        find /data/jobs -xdev -maxdepth 1 -type f -name '*.json' -exec chown -h 10002:10002 '{}' +
+        chown -h 10002:10002 /data/jobs
+    volumes:
+      - jobs:/data
+
+volumes:
+  jobs:
